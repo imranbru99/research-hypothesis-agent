@@ -1,0 +1,246 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  affiliation  String   @default("")
+  bio          String   @default("")
+  roleId       String
+  role         Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  questions     StudyQuestion[]
+  sources       Source[]
+  hypotheses    Hypothesis[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  mediaAssets   MediaAsset[]
+  blogPosts     BlogPost[]
+  jobs          Job[]
+
+  @@index([roleId])
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  description String           @default("")
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  users       User[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  description String           @default("")
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model StudyQuestion {
+  id         String       @id @default(cuid())
+  title      String
+  prompt     String
+  mechanism  String
+  discipline String       @default("")
+  status     String       @default("OPEN")
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  variables  Variable[]
+  sources    Source[]
+  hypotheses Hypothesis[]
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([discipline])
+}
+
+model Variable {
+  id         String        @id @default(cuid())
+  role       String
+  name       String
+  direction  String
+  questionId String
+  question   StudyQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([questionId])
+  @@index([role])
+}
+
+model Source {
+  id         String             @id @default(cuid())
+  title      String
+  year       Int
+  note       String             @default("")
+  userId     String
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String?
+  question   StudyQuestion?     @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  hypotheses HypothesisSource[]
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@index([userId])
+  @@index([questionId])
+}
+
+model Hypothesis {
+  id         String             @id @default(cuid())
+  text       String
+  status     String             @default("DRAFT")
+  revised    Boolean            @default(false)
+  questionId String
+  question   StudyQuestion      @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sources    HypothesisSource[]
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@index([userId])
+  @@index([questionId])
+  @@index([status])
+}
+
+model HypothesisSource {
+  hypothesisId String
+  sourceId     String
+  hypothesis   Hypothesis @relation(fields: [hypothesisId], references: [id], onDelete: Cascade)
+  source       Source     @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@id([hypothesisId, sourceId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  action    String
+  entity    String
+  entityId  String?
+  meta      String   @default("")
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([entity])
+  @@index([createdAt])
+  @@index([userId])
+}
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  filename  String
+  mimeType  String
+  url       String
+  alt       String   @default("")
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model BlogPost {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  excerpt     String
+  content     String
+  published   Boolean   @default(false)
+  publishedAt DateTime?
+  authorId    String?
+  author      User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String
+  message   String
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+
+  @@index([status])
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String
+  role      String
+  quote     String
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model PricingPlan {
+  id          String   @id @default(cuid())
+  name        String
+  priceLabel  String
+  description String
+  features    String
+  highlighted Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Job {
+  id         String    @id @default(cuid())
+  type       String
+  payload    String
+  status     String    @default("PENDING")
+  attempts   Int       @default(0)
+  lastError  String    @default("")
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  @@index([status])
+  @@index([type])
+}
